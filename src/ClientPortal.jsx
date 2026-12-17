@@ -76,6 +76,7 @@ const NAV = [
   {id:"usage",    label:"Usage",    icon:"📊"},
   {id:"messages", label:"Messages", icon:"💬"},
   {id:"payments",label:"Billing",icon:"💳"},
+  {id:"documents", label:"Documents", icon:"📎"},
   {id:"profile",  label:"Profile",  icon:"👤"},
 ];
 
@@ -140,6 +141,7 @@ function ClientPortal() {
         {tab==="usage"     && <UsageView apiFetch={apiFetch}/>}
         {tab==="messages"  && <MessagesView apiFetch={apiFetch} clientId={client?.id}/>}
         {tab==="payments" && <PaymentsView apiFetch={apiFetch}/>}
+          {tab==="documents" && <DocumentsView apiFetch={apiFetch}/>}
         {tab==="profile"   && <ProfileView apiFetch={apiFetch} user={user}/>}
       </main>
     </div>
@@ -446,6 +448,59 @@ function MessagesView({ apiFetch, clientId }) {
       <div style={{padding:16,borderTop:"1px solid #edf2f7",display:"flex",gap:10}}>
         <input value={newMsg} onChange={e=>setNewMsg(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Type a message..." style={{...inputStyle,flex:1}}/>
         <button onClick={send} disabled={sending} style={btnStyle}>Send</button>
+      </div>
+    </div>
+  );
+}
+
+function DocumentsView({ apiFetch }) {
+  const [docs, setDocs] = useState([]);
+  const [file, setFile] = useState(null);
+  const [desc, setDesc] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const load = async () => { try { const d = await apiFetch("/me/documents"); setDocs(Array.isArray(d)?d:[]); } catch(e){} };
+  useEffect(()=>{ load(); }, []);
+  const upload = async () => {
+    if(!file){ setMsg("Please choose a file first."); return; }
+    setBusy(true); setMsg("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      if(desc) fd.append("description", desc);
+      const res = await fetch(API + "/me/documents", { method:"POST", headers:{ Authorization: "Bearer " + localStorage.getItem("em_token") }, body: fd });
+      if(!res.ok){ const t = await res.json().catch(()=>({})); throw new Error(t.message || "Upload failed"); }
+      setMsg("Uploaded! We've received your document.");
+      setFile(null); setDesc("");
+      const fi = document.getElementById("elm-doc-file"); if(fi) fi.value="";
+      load();
+    } catch(e){ setMsg("Error: " + e.message); }
+    setBusy(false);
+  };
+  return (
+    <div style={{maxWidth:640}}>
+      <h2 style={{fontSize:22,fontWeight:700,marginBottom:6}}>Documents</h2>
+      <p style={{color:"#718096",fontSize:14,marginBottom:18}}>Securely upload your USPS Form 1583, ID, or other documents. Only you and Eastlake staff can see them.</p>
+      <div style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:12,padding:20,marginBottom:22}}>
+        <div style={{fontWeight:700,marginBottom:12}}>Upload a Document</div>
+        <input id="elm-doc-file" type="file" accept=".pdf,image/jpeg,image/png,image/gif,image/webp" onChange={e=>setFile(e.target.files[0])} style={{display:"block",marginBottom:12,fontSize:14}}/>
+        <input value={desc} onChange={e=>setDesc(e.target.value)} placeholder="Description (e.g. Notarized Form 1583)" style={{width:"100%",padding:"9px 11px",border:"1px solid #cbd5e0",borderRadius:8,fontSize:14,boxSizing:"border-box",marginBottom:12}}/>
+        <button onClick={upload} disabled={busy||!file} style={{background:(busy||!file)?"#a0aec0":"#2563eb",color:"#fff",border:"none",borderRadius:8,padding:"10px 18px",fontWeight:700,cursor:(busy||!file)?"default":"pointer"}}>{busy?"Uploading...":"Upload"}</button>
+        {msg && <div style={{marginTop:12,fontSize:14,color:"#2d3748"}}>{msg}</div>}
+        <div style={{marginTop:10,fontSize:12,color:"#a0aec0"}}>PDF or image, up to 15 MB. Sent over a secure (HTTPS) connection.</div>
+      </div>
+      <div style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:12,overflow:"hidden"}}>
+        <div style={{padding:"12px 16px",borderBottom:"1px solid #edf2f7",fontWeight:700}}>Your Uploads</div>
+        {docs.length===0 && <div style={{padding:16,color:"#718096",fontSize:14}}>No documents uploaded yet.</div>}
+        {docs.map(d=>(
+          <div key={d.id} style={{display:"flex",alignItems:"center",padding:"10px 16px",borderBottom:"1px solid #f1f5f9"}}>
+            <span style={{fontSize:24,marginRight:12}}>{d.file_type==="pdf"?"📄":"🖼️"}</span>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontWeight:600,fontSize:14,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{d.description||d.original_filename}</div>
+              <div style={{fontSize:12,color:"#718096"}}>{(d.created_at||"").slice(0,10)}{d.file_size?(" · "+(d.file_size/1024).toFixed(0)+" KB"):""}</div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
