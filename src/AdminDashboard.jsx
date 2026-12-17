@@ -5,7 +5,7 @@ const API = "https://eastlakemail.com/wp-json/eastlake/v1";
 // Rewrite private R2 S3 URLs → public R2.dev URLs (in case plugin filter doesn't catch it)
 const R2_PRIVATE = 'https://a8b5821d57c377017a1915d8dc8d2092.r2.cloudflarestorage.com/eastlake-mailbox/';
 const R2_PUBLIC  = 'https://pub-21228963971f4ec18abebc2520b9032b.r2.dev/';
-const r2Url = (url) => url ? url.replace(R2_PRIVATE, R2_PUBLIC) : url;
+const r2Url = (k) => (k && k.indexOf('http')===0) ? k : (url ? url.replace(R2_PRIVATE, R2_PUBLIC) : url);
 
 // Returns real name; falls back to email if display_name was set to email by WP default
 const clientName = (c) => {
